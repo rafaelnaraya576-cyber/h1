@@ -1,0 +1,737 @@
+-- File: admin_bypass_game2_fixed.lua
+-- Executor: Synapse X / Script-Ware
+-- Username: falzieeeee | UserId: 11978589986
+
+local RS = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local LP = Players.LocalPlayer
+
+-- =====================
+-- STEP 1: spoof AdminConfig client-side
+-- =====================
+pcall(function()
+    local AdminConfig = require(RS.Shared.Configs.Admin)
+    AdminConfig.UserIds[11978589986] = true
+    AdminConfig.IsAdmin = function(player)
+        if not player then return false end
+        return player.UserId == 11978589986
+            or AdminConfig.UserIds[player.UserId] == true
+    end
+    print("[Falz] IsAdmin spoofed")
+end)
+
+-- =====================
+-- STEP 2: grab RemoteFunction langsung
+-- path: RS.Remotes.Admin.Do
+-- =====================
+local AdminDo
+local ok, err = pcall(function()
+    AdminDo = RS:WaitForChild("Remotes", 10)
+        :WaitForChild("Admin", 10)
+        :WaitForChild("Do", 10)
+end)
+
+if not ok or not AdminDo then
+    warn("[Falz] AdminDo remote not found: " .. tostring(err))
+    -- coba path alternatif
+    pcall(function()
+        AdminDo = RS:WaitForChild("Shared", 5)
+            :WaitForChild("Remotes", 5)
+        print("[Falz] Shared.Remotes found, dumping...")
+        for _, v in ipairs(AdminDo:GetDescendants()) do
+            print("  " .. v:GetFullName() .. " | " .. v.ClassName)
+        end
+    end)
+    return
+end
+
+print("[Falz] AdminDo found: " .. AdminDo:GetFullName())
+
+-- =====================
+-- STEP 3: invoke function
+-- =====================
+local function AdminCall(action, params)
+    params = params or {}
+    params.Scope = params.Scope or "Server"
+    params.Mode  = params.Mode  or "Announce"
+
+    local ok2, result = pcall(function()
+        return AdminDo:InvokeServer(action, params)
+    end)
+
+    if ok2 and type(result) == "table" then
+        local status = result.Ok
+            and "✓ " .. tostring(result.Text or "done")
+            or  "✗ " .. tostring(result.Reason or "failed")
+        print("[Falz] " .. action .. " → " .. status)
+        return result
+    else
+        warn("[Falz] Call failed: " .. tostring(result))
+        return nil
+    end
+end
+
+-- test
+task.wait(0.5)
+print("[Falz] Testing State...")
+local state = AdminCall("State", { Raw = true })
+if state then
+    print("[Falz] State result: " .. game:GetService("HttpService"):JSONEncode(state))
+end
+
+-- =====================
+-- GUI
+-- =====================
+pcall(function()
+    if game.CoreGui:FindFirstChild("FalzGame2GUI") then
+        game.CoreGui.FalzGame2GUI:Destroy()
+    end
+end)
+
+local gui = Instance.new("ScreenGui", game.CoreGui)
+gui.Name = "FalzGame2GUI"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 999
+
+local main = Instance.new("Frame", gui)
+main.Size = UDim2.new(0, 820, 0, 576)
+main.Position = UDim2.new(0.5, -410, 0.5, -288)
+main.BackgroundColor3 = Color3.fromRGB(18, 16, 28)
+main.BorderSizePixel = 0
+main.Active = true
+main.Draggable = true
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
+local ms = Instance.new("UIStroke", main)
+ms.Color = Color3.fromRGB(60, 50, 90)
+ms.Thickness = 1
+
+-- scale buat BlueStacks
+local scale = Instance.new("UIScale", main)
+scale.Scale = 0.65
+
+-- sidebar kiri
+local sidebar = Instance.new("Frame", main)
+sidebar.Size = UDim2.new(0, 166, 1, 0)
+sidebar.BackgroundColor3 = Color3.fromRGB(12, 10, 20)
+sidebar.BorderSizePixel = 0
+Instance.new("UICorner", sidebar).CornerRadius = UDim.new(0, 12)
+local sfix = Instance.new("Frame", sidebar)
+sfix.Size = UDim2.new(0, 10, 1, 0)
+sfix.Position = UDim2.new(1, -10, 0, 0)
+sfix.BackgroundColor3 = Color3.fromRGB(12, 10, 20)
+sfix.BorderSizePixel = 0
+
+-- sidebar layout
+local sLayout = Instance.new("UIListLayout", sidebar)
+sLayout.SortOrder = Enum.SortOrder.LayoutOrder
+sLayout.Padding = UDim.new(0, 2)
+local sPad = Instance.new("UIPadding", sidebar)
+sPad.PaddingTop = UDim.new(0, 8)
+sPad.PaddingLeft = UDim.new(0, 6)
+sPad.PaddingRight = UDim.new(0, 6)
+
+-- content area
+local content = Instance.new("Frame", main)
+content.Size = UDim2.new(1, -166, 1, -30)
+content.Position = UDim2.new(0, 166, 0, 62)
+content.BackgroundTransparency = 1
+content.BorderSizePixel = 0
+
+-- status bar bawah
+local statusBar = Instance.new("Frame", main)
+statusBar.Size = UDim2.new(1, -166, 0, 28)
+statusBar.Position = UDim2.new(0, 166, 1, -30)
+statusBar.BackgroundTransparency = 1
+statusBar.BorderSizePixel = 0
+
+local statusLbl = Instance.new("TextLabel", statusBar)
+statusLbl.Size = UDim2.new(1, -10, 1, 0)
+statusLbl.Position = UDim2.new(0, 10, 0, 0)
+statusLbl.BackgroundTransparency = 1
+statusLbl.Text = "ready"
+statusLbl.TextColor3 = Color3.fromRGB(140, 130, 180)
+statusLbl.TextSize = 12
+statusLbl.Font = Enum.Font.Gotham
+statusLbl.TextXAlignment = Enum.TextXAlignment.Left
+
+-- scope selector atas
+local scopeBar = Instance.new("Frame", main)
+scopeBar.Size = UDim2.new(1, -180, 0, 30)
+scopeBar.Position = UDim2.new(0, 170, 0, 16)
+scopeBar.BackgroundTransparency = 1
+
+local scopeLayout = Instance.new("UIListLayout", scopeBar)
+scopeLayout.FillDirection = Enum.FillDirection.Horizontal
+scopeLayout.Padding = UDim.new(0, 6)
+
+local currentScope = "Global"
+local currentMode  = "Announce"
+local scopeBtns = {}
+local modeBtns  = {}
+
+local function makeChip(parent, label, color, onClick, layoutOrder)
+    local btn = Instance.new("TextButton", parent)
+    btn.Size = UDim2.new(0, 0, 1, 0)
+    btn.AutomaticSize = Enum.AutomaticSize.X
+    btn.BackgroundColor3 = Color3.fromRGB(30, 26, 48)
+    btn.Text = label
+    btn.TextColor3 = Color3.fromRGB(180, 170, 210)
+    btn.TextSize = 11
+    btn.Font = Enum.Font.GothamMedium
+    btn.BorderSizePixel = 0
+    btn.LayoutOrder = layoutOrder or 0
+    local c = Instance.new("UICorner", btn)
+    c.CornerRadius = UDim.new(1, 0)
+    local p = Instance.new("UIPadding", btn)
+    p.PaddingLeft = UDim.new(0, 10)
+    p.PaddingRight = UDim.new(0, 10)
+    local s = Instance.new("UIStroke", btn)
+    s.Color = Color3.fromRGB(50, 44, 76)
+    s.Thickness = 1
+    btn.Activated:Connect(function()
+        onClick(btn, s, color)
+    end)
+    return btn, s
+end
+
+-- scope chips
+local SCOPES = {
+    { key="Server", name="THIS SERVER", color=Color3.fromRGB(80, 160, 255) },
+    { key="Global", name="ALL SERVERS", color=Color3.fromRGB(220, 160, 20) },
+}
+for i, sc in ipairs(SCOPES) do
+    local btn, stroke = makeChip(scopeBar, sc.name, sc.color, function(b, s, col)
+        currentScope = sc.key
+        for _, v in pairs(scopeBtns) do
+            v.btn.BackgroundColor3 = Color3.fromRGB(30, 26, 48)
+            v.stroke.Color = Color3.fromRGB(50, 44, 76)
+            v.btn.TextColor3 = Color3.fromRGB(180, 170, 210)
+        end
+        b.BackgroundColor3 = col
+        s.Color = col
+        b.TextColor3 = Color3.new(1,1,1)
+    end, i)
+    scopeBtns[sc.key] = { btn=btn, stroke=stroke }
+    if sc.key == currentScope then
+        btn.BackgroundColor3 = sc.color
+        stroke.Color = sc.color
+        btn.TextColor3 = Color3.new(1,1,1)
+    end
+end
+
+-- spacer
+local spacer = Instance.new("Frame", scopeBar)
+spacer.Size = UDim2.new(0, 12, 1, 0)
+spacer.BackgroundTransparency = 1
+spacer.LayoutOrder = 10
+
+-- mode chips
+local MODES = {
+    { key="Announce", name="ANNOUNCE", color=Color3.fromRGB(80, 200, 120) },
+    { key="Quiet",    name="QUIET",    color=Color3.fromRGB(180, 160, 80) },
+    { key="Secret",   name="SECRET",   color=Color3.fromRGB(160, 80, 200) },
+}
+for i, md in ipairs(MODES) do
+    local btn, stroke = makeChip(scopeBar, md.name, md.color, function(b, s, col)
+        currentMode = md.key
+        for _, v in pairs(modeBtns) do
+            v.btn.BackgroundColor3 = Color3.fromRGB(30, 26, 48)
+            v.stroke.Color = Color3.fromRGB(50, 44, 76)
+            v.btn.TextColor3 = Color3.fromRGB(180, 170, 210)
+        end
+        b.BackgroundColor3 = col
+        s.Color = col
+        b.TextColor3 = Color3.new(1,1,1)
+    end, i+10)
+    modeBtns[md.key] = { btn=btn, stroke=stroke }
+    if md.key == currentMode then
+        btn.BackgroundColor3 = md.color
+        stroke.Color = md.color
+        btn.TextColor3 = Color3.new(1,1,1)
+    end
+end
+
+-- =====================
+-- PAGES
+-- =====================
+local pages = {}
+local activePage = nil
+
+local function showPage(key)
+    activePage = key
+    for k, p in pairs(pages) do
+        p.Visible = k == key
+    end
+    -- update sidebar highlight
+    for k, sb in pairs(pages) do
+        if sb._btn then
+            sb._btn.BackgroundColor3 = k == key
+                and Color3.fromRGB(50, 44, 76)
+                or  Color3.fromRGB(18, 16, 28)
+        end
+    end
+end
+
+local function newPage(key)
+    local page = Instance.new("ScrollingFrame", content)
+    page.Name = key
+    page.Size = UDim2.new(1, 0, 1, 0)
+    page.BackgroundTransparency = 1
+    page.ScrollBarThickness = 4
+    page.ScrollBarImageColor3 = Color3.fromRGB(80, 70, 120)
+    page.BorderSizePixel = 0
+    page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    page.CanvasSize = UDim2.new(0,0,0,0)
+    page.Visible = false
+    local layout = Instance.new("UIListLayout", page)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Padding = UDim.new(0, 4)
+    local pad = Instance.new("UIPadding", page)
+    pad.PaddingTop = UDim.new(0, 6)
+    pad.PaddingLeft = UDim.new(0, 6)
+    pad.PaddingRight = UDim.new(0, 6)
+    pages[key] = page
+    return page
+end
+
+local function addRow(page, label, action, buildParams, layoutOrder)
+    local row = Instance.new("Frame", page)
+    row.Size = UDim2.new(1, -8, 0, 38)
+    row.BackgroundColor3 = Color3.fromRGB(24, 20, 36)
+    row.BorderSizePixel = 0
+    row.LayoutOrder = layoutOrder or 0
+    Instance.new("UICorner", row).CornerRadius = UDim.new(0, 7)
+
+    local lbl = Instance.new("TextLabel", row)
+    lbl.Size = UDim2.new(0, 220, 1, 0)
+    lbl.Position = UDim2.new(0, 10, 0, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = label
+    lbl.TextColor3 = Color3.fromRGB(220, 160, 20)
+    lbl.TextSize = 12
+    lbl.Font = Enum.Font.GothamMedium
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+
+    local runBtn = Instance.new("TextButton", row)
+    runBtn.Size = UDim2.new(0, 70, 0, 26)
+    runBtn.Position = UDim2.new(1, -78, 0.5, -13)
+    runBtn.BackgroundColor3 = Color3.fromRGB(50, 44, 76)
+    runBtn.Text = "RUN"
+    runBtn.TextColor3 = Color3.new(1,1,1)
+    runBtn.TextSize = 11
+    runBtn.Font = Enum.Font.GothamMedium
+    runBtn.BorderSizePixel = 0
+    Instance.new("UICorner", runBtn).CornerRadius = UDim.new(0, 6)
+
+    runBtn.Activated:Connect(function()
+        runBtn.BackgroundColor3 = Color3.fromRGB(80, 70, 120)
+        local params = buildParams and buildParams() or {}
+        params.Scope = currentScope
+        params.Mode  = currentMode
+        statusLbl.Text = "calling " .. action .. "..."
+        statusLbl.TextColor3 = Color3.fromRGB(180, 170, 210)
+        local result = AdminCall(action, params)
+        if result then
+            statusLbl.Text = result.Ok
+                and "✓ " .. tostring(result.Text or "done")
+                or  "✗ " .. tostring(result.Reason or "failed")
+            statusLbl.TextColor3 = result.Ok
+                and Color3.fromRGB(100, 220, 100)
+                or  Color3.fromRGB(220, 80, 80)
+        end
+        task.wait(0.3)
+        runBtn.BackgroundColor3 = Color3.fromRGB(50, 44, 76)
+    end)
+
+    return row
+end
+
+-- sidebar nav button
+local function navBtn(label, key, layoutOrder)
+    local btn = Instance.new("TextButton", sidebar)
+    btn.Size = UDim2.new(1, 0, 0, 36)
+    btn.BackgroundColor3 = Color3.fromRGB(18, 16, 28)
+    btn.Text = label
+    btn.TextColor3 = Color3.fromRGB(200, 190, 230)
+    btn.TextSize = 12
+    btn.Font = Enum.Font.GothamMedium
+    btn.BorderSizePixel = 0
+    btn.LayoutOrder = layoutOrder
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 7)
+    btn.Activated:Connect(function() showPage(key) end)
+    if pages[key] then pages[key]._btn = btn end
+    return btn
+end
+
+-- =====================
+-- BOOSTS PAGE
+-- =====================
+local boostsPage = newPage("Boosts")
+local BOOST_KINDS = { "Luck", "Money", "Xp" }
+local BOOST_MULTS = { 2, 4, 8, 16, 32, 64 }
+local BOOST_MINS  = { 1, 5, 10, 15, 30, 60 }
+local selMult = 2
+local selMins = 15
+local selKind = "Luck"
+
+-- kind chips row
+local kindRow = Instance.new("Frame", boostsPage)
+kindRow.Size = UDim2.new(1, -8, 0, 34)
+kindRow.BackgroundTransparency = 1
+kindRow.LayoutOrder = 1
+local kLayout = Instance.new("UIListLayout", kindRow)
+kLayout.FillDirection = Enum.FillDirection.Horizontal
+kLayout.Padding = UDim.new(0, 5)
+kLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+
+local kindBtns = {}
+for i, k in ipairs(BOOST_KINDS) do
+    local btn = Instance.new("TextButton", kindRow)
+    btn.Size = UDim2.new(0, 80, 0, 28)
+    btn.BackgroundColor3 = k == selKind
+        and Color3.fromRGB(220, 160, 20)
+        or  Color3.fromRGB(30, 26, 48)
+    btn.Text = k
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.TextSize = 11
+    btn.Font = Enum.Font.GothamMedium
+    btn.BorderSizePixel = 0
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    kindBtns[k] = btn
+    btn.Activated:Connect(function()
+        selKind = k
+        for kk, bb in pairs(kindBtns) do
+            bb.BackgroundColor3 = kk == selKind
+                and Color3.fromRGB(220, 160, 20)
+                or  Color3.fromRGB(30, 26, 48)
+        end
+    end)
+end
+
+-- mult chips
+local multRow = Instance.new("Frame", boostsPage)
+multRow.Size = UDim2.new(1, -8, 0, 34)
+multRow.BackgroundTransparency = 1
+multRow.LayoutOrder = 2
+local mLayout = Instance.new("UIListLayout", multRow)
+mLayout.FillDirection = Enum.FillDirection.Horizontal
+mLayout.Padding = UDim.new(0, 5)
+mLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+
+local multBtns = {}
+for _, m in ipairs(BOOST_MULTS) do
+    local btn = Instance.new("TextButton", multRow)
+    btn.Size = UDim2.new(0, 54, 0, 28)
+    btn.BackgroundColor3 = m == selMult
+        and Color3.fromRGB(80, 160, 255)
+        or  Color3.fromRGB(30, 26, 48)
+    btn.Text = "x" .. m
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.TextSize = 11
+    btn.Font = Enum.Font.GothamMedium
+    btn.BorderSizePixel = 0
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    multBtns[m] = btn
+    btn.Activated:Connect(function()
+        selMult = m
+        for mm, bb in pairs(multBtns) do
+            bb.BackgroundColor3 = mm == selMult
+                and Color3.fromRGB(80, 160, 255)
+                or  Color3.fromRGB(30, 26, 48)
+        end
+    end)
+end
+
+-- minutes chips
+local minsRow = Instance.new("Frame", boostsPage)
+minsRow.Size = UDim2.new(1, -8, 0, 34)
+minsRow.BackgroundTransparency = 1
+minsRow.LayoutOrder = 3
+local minLayout = Instance.new("UIListLayout", minsRow)
+minLayout.FillDirection = Enum.FillDirection.Horizontal
+minLayout.Padding = UDim.new(0, 5)
+minLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+
+local minsBtns = {}
+for _, m in ipairs(BOOST_MINS) do
+    local btn = Instance.new("TextButton", minsRow)
+    btn.Size = UDim2.new(0, 54, 0, 28)
+    btn.BackgroundColor3 = m == selMins
+        and Color3.fromRGB(80, 200, 120)
+        or  Color3.fromRGB(30, 26, 48)
+    btn.Text = m .. "m"
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.TextSize = 11
+    btn.Font = Enum.Font.GothamMedium
+    btn.BorderSizePixel = 0
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    minsBtns[m] = btn
+    btn.Activated:Connect(function()
+        selMins = m
+        for mm, bb in pairs(minsBtns) do
+            bb.BackgroundColor3 = mm == selMins
+                and Color3.fromRGB(80, 200, 120)
+                or  Color3.fromRGB(30, 26, 48)
+        end
+    end)
+end
+
+addRow(boostsPage, "BOOST — " .. selKind, "Boost", function()
+    return { Kind=selKind, Mult=selMult, Minutes=selMins }
+end, 4)
+
+-- =====================
+-- GIVE PAGE
+-- =====================
+local givePage = newPage("Give")
+local selGiveKind = "Money"
+local selGiveAmt  = 1000000
+local GIVE_KINDS  = { "Money", "Lucky", "Animal", "Egg", "Levels", "Income" }
+local GIVE_AMTS   = { 1, 3, 10, 50, 100, 1000000 }
+
+local gKindRow = Instance.new("Frame", givePage)
+gKindRow.Size = UDim2.new(1, -8, 0, 34)
+gKindRow.BackgroundTransparency = 1
+gKindRow.LayoutOrder = 1
+local gkLayout = Instance.new("UIListLayout", gKindRow)
+gkLayout.FillDirection = Enum.FillDirection.Horizontal
+gkLayout.Padding = UDim.new(0, 5)
+gkLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+
+local giveKindBtns = {}
+for _, k in ipairs(GIVE_KINDS) do
+    local btn = Instance.new("TextButton", gKindRow)
+    btn.Size = UDim2.new(0, 80, 0, 28)
+    btn.BackgroundColor3 = k == selGiveKind
+        and Color3.fromRGB(220, 160, 20)
+        or  Color3.fromRGB(30, 26, 48)
+    btn.Text = k
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.TextSize = 11
+    btn.Font = Enum.Font.GothamMedium
+    btn.BorderSizePixel = 0
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    giveKindBtns[k] = btn
+    btn.Activated:Connect(function()
+        selGiveKind = k
+        for kk, bb in pairs(giveKindBtns) do
+            bb.BackgroundColor3 = kk == selGiveKind
+                and Color3.fromRGB(220, 160, 20)
+                or  Color3.fromRGB(30, 26, 48)
+        end
+    end)
+end
+
+-- target input
+local targetBg = Instance.new("Frame", givePage)
+targetBg.Size = UDim2.new(1, -8, 0, 34)
+targetBg.BackgroundColor3 = Color3.fromRGB(24, 20, 36)
+targetBg.BorderSizePixel = 0
+targetBg.LayoutOrder = 2
+Instance.new("UICorner", targetBg).CornerRadius = UDim.new(0, 7)
+
+local targetBox = Instance.new("TextBox", targetBg)
+targetBox.Size = UDim2.new(1, -16, 1, 0)
+targetBox.Position = UDim2.new(0, 10, 0, 0)
+targetBox.BackgroundTransparency = 1
+targetBox.TextColor3 = Color3.fromRGB(220, 220, 240)
+targetBox.PlaceholderText = "Username or UserId (blank = everyone)"
+targetBox.PlaceholderColor3 = Color3.fromRGB(100, 90, 130)
+targetBox.Text = ""
+targetBox.TextSize = 11
+targetBox.Font = Enum.Font.Gotham
+targetBox.ClearTextOnFocus = false
+targetBox.TextXAlignment = Enum.TextXAlignment.Left
+
+addRow(givePage, "GIVE to target / everyone", "Give", function()
+    return {
+        Kind   = selGiveKind,
+        Amount = selGiveAmt,
+        Target = targetBox.Text ~= "" and targetBox.Text or nil,
+    }
+end, 3)
+
+-- =====================
+-- EVENTS PAGE
+-- =====================
+local eventsPage = newPage("Events")
+local ACTS = {
+    { name="METEOR SHOWER",  key="MeteorShower" },
+    { name="CASH RAIN",      key="CashRain"     },
+    { name="MOON GRAVITY",   key="MoonGravity"  },
+    { name="DISCO FEVER",    key="DiscoFever"   },
+    { name="BLACKOUT",       key="Blackout"     },
+    { name="GRAND FINALE",   key="Finale"       },
+    { name="TOKEN RAIN",     key="TokenRain"    },
+    { name="KITSUNE CHASE",  key="KitChase"     },
+    { name="RED LIGHT",      key="RedLight"     },
+    { name="BOSS DRAGON",    key="BossDragon"   },
+    { name="BOSS GORILLA",   key="BossGorilla"  },
+    { name="SPEED RUSH",     key="SpeedRush"    },
+    { name="TREASURE HUNT",  key="TreasureHunt" },
+    { name="SKY FINALE",     key="SkyFinale"    },
+}
+
+for i, act in ipairs(ACTS) do
+    addRow(eventsPage, act.name, "Show", function()
+        return { Act = act.key }
+    end, i)
+end
+
+-- =====================
+-- PLAYER PAGE
+-- =====================
+local playerPage = newPage("Player")
+local playerTargetBg = Instance.new("Frame", playerPage)
+playerTargetBg.Size = UDim2.new(1, -8, 0, 34)
+playerTargetBg.BackgroundColor3 = Color3.fromRGB(24, 20, 36)
+playerTargetBg.BorderSizePixel = 0
+playerTargetBg.LayoutOrder = 1
+Instance.new("UICorner", playerTargetBg).CornerRadius = UDim.new(0, 7)
+
+local playerTargetBox = Instance.new("TextBox", playerTargetBg)
+playerTargetBox.Size = UDim2.new(1, -16, 1, 0)
+playerTargetBox.Position = UDim2.new(0, 10, 0, 0)
+playerTargetBox.BackgroundTransparency = 1
+playerTargetBox.TextColor3 = Color3.fromRGB(220, 220, 240)
+playerTargetBox.PlaceholderText = "Username or UserId"
+playerTargetBox.PlaceholderColor3 = Color3.fromRGB(100, 90, 130)
+playerTargetBox.Text = ""
+playerTargetBox.TextSize = 11
+playerTargetBox.Font = Enum.Font.Gotham
+playerTargetBox.ClearTextOnFocus = false
+playerTargetBox.TextXAlignment = Enum.TextXAlignment.Left
+
+local PLAYER_ACTIONS = {
+    { name="TELEPORT TO ME",   action="Teleport" },
+    { name="KICK",             action="Kick"     },
+    { name="BAN 1H",           action="Ban",     extra={ Hours=1   } },
+    { name="BAN 24H",          action="Ban",     extra={ Hours=24  } },
+    { name="BAN 7D",           action="Ban",     extra={ Hours=168 } },
+    { name="UNBAN",            action="Unban"    },
+}
+for i, pa in ipairs(PLAYER_ACTIONS) do
+    addRow(playerPage, pa.name, pa.action, function()
+        local p = pa.extra and table.clone(pa.extra) or {}
+        p.Target = playerTargetBox.Text
+        return p
+    end, i+1)
+end
+
+-- =====================
+-- TALK PAGE
+-- =====================
+local talkPage = newPage("Talk")
+local talkInputBg = Instance.new("Frame", talkPage)
+talkInputBg.Size = UDim2.new(1, -8, 0, 34)
+talkInputBg.BackgroundColor3 = Color3.fromRGB(24, 20, 36)
+talkInputBg.BorderSizePixel = 0
+talkInputBg.LayoutOrder = 1
+Instance.new("UICorner", talkInputBg).CornerRadius = UDim.new(0, 7)
+
+local talkBox = Instance.new("TextBox", talkInputBg)
+talkBox.Size = UDim2.new(1, -16, 1, 0)
+talkBox.Position = UDim2.new(0, 10, 0, 0)
+talkBox.BackgroundTransparency = 1
+talkBox.TextColor3 = Color3.fromRGB(220, 220, 240)
+talkBox.PlaceholderText = "Message text..."
+talkBox.PlaceholderColor3 = Color3.fromRGB(100, 90, 130)
+talkBox.Text = ""
+talkBox.TextSize = 11
+talkBox.Font = Enum.Font.Gotham
+talkBox.ClearTextOnFocus = false
+talkBox.TextXAlignment = Enum.TextXAlignment.Left
+
+addRow(talkPage, "SEND MESSAGE", "Talk", function()
+    return { Text = talkBox.Text }
+end, 2)
+
+addRow(talkPage, "SEND POLL", "Poll", function()
+    return { Text = talkBox.Text }
+end, 3)
+
+-- =====================
+-- STATE PAGE
+-- =====================
+local statePage = newPage("State")
+local stateLbl = Instance.new("TextLabel", statePage)
+stateLbl.Size = UDim2.new(1, -8, 0, 0)
+stateLbl.AutomaticSize = Enum.AutomaticSize.Y
+stateLbl.BackgroundTransparency = 1
+stateLbl.Text = "press REFRESH to load state"
+stateLbl.TextColor3 = Color3.fromRGB(180, 170, 210)
+stateLbl.TextSize = 11
+stateLbl.Font = Enum.Font.Gotham
+stateLbl.TextWrapped = true
+stateLbl.TextXAlignment = Enum.TextXAlignment.Left
+stateLbl.LayoutOrder = 1
+
+addRow(statePage, "REFRESH STATE", "State", function()
+    return { Raw = true }
+end, 2)
+
+-- =====================
+-- BUILD SIDEBAR
+-- =====================
+local NAV = {
+    { label="EVENTS",  key="Events"  },
+    { label="BOOSTS",  key="Boosts"  },
+    { label="GIVE",    key="Give"    },
+    { label="PLAYER",  key="Player"  },
+    { label="TALK",    key="Talk"    },
+    { label="STATE",   key="State"   },
+}
+for i, nav in ipairs(NAV) do
+    local btn = navBtn(nav.label, nav.key, i)
+    if pages[nav.key] then
+        pages[nav.key]._btn = btn
+    end
+end
+
+-- close btn
+local closeBg = Instance.new("Frame", main)
+closeBg.Size = UDim2.new(0, 28, 0, 28)
+closeBg.Position = UDim2.new(1, -34, 0, 6)
+closeBg.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
+closeBg.BorderSizePixel = 0
+Instance.new("UICorner", closeBg).CornerRadius = UDim.new(1, 0)
+local closeBtn = Instance.new("TextButton", closeBg)
+closeBtn.Size = UDim2.new(1, 0, 1, 0)
+closeBtn.BackgroundTransparency = 1
+closeBtn.Text = "✕"
+closeBtn.TextColor3 = Color3.new(1,1,1)
+closeBtn.TextSize = 13
+closeBtn.Font = Enum.Font.GothamMedium
+closeBtn.Activated:Connect(function() main.Visible = false end)
+
+-- title
+local titleLbl = Instance.new("TextLabel", main)
+titleLbl.Size = UDim2.new(0, 160, 0, 30)
+titleLbl.Position = UDim2.new(0, 170, 0, 16)
+titleLbl.BackgroundTransparency = 1
+titleLbl.Text = "ADMIN PANEL"
+titleLbl.TextColor3 = Color3.fromRGB(220, 160, 20)
+titleLbl.TextSize = 16
+titleLbl.Font = Enum.Font.GothamMedium
+titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+
+-- toggle button
+local toggleBtn = Instance.new("TextButton", gui)
+toggleBtn.Size = UDim2.new(0, 44, 0, 44)
+toggleBtn.Position = UDim2.new(0, 10, 0.5, -22)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(220, 160, 20)
+toggleBtn.Text = "⭐"
+toggleBtn.TextSize = 20
+toggleBtn.Font = Enum.Font.GothamMedium
+toggleBtn.TextColor3 = Color3.new(1,1,1)
+toggleBtn.BorderSizePixel = 0
+Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(1, 0)
+toggleBtn.Activated:Connect(function()
+    main.Visible = not main.Visible
+end)
+
+-- default page
+showPage("Boosts")
+
+print("[Falz] Admin Panel loaded — userId: 11978589986")
+print("[Falz] RemoteFunction path: RS.Remotes.Admin.Do")
